@@ -21,12 +21,15 @@ let require_kind : type k other.
  fun kind expr ->
   match kind, Target.kind_of_expression expr with
   | Target.Integer, Target.Integer -> Ok expr
+  | Target.Boolean, Target.Boolean -> Ok expr
+  | _ -> Error (Violation 38)
 
 let normalise_expression_literal literal =
   match literal with
   | Source.L_Int value ->
     (* Drop annotation; Literals don't need annotations! They are intrinsic! *)
     Ok (Expression(Target.IntegerLiteral value))
+  | Source.L_Bool value -> Ok (Expression(Target.BooleanLiteral value))
   | _ -> Error Unimplemented
 
 let normalise_expression_var ~env ~annotation name =
@@ -38,10 +41,12 @@ let normalise_expression_var ~env ~annotation name =
              Work and allocation grow with reference count * judgement size.
              We could also copy - for now we will convert the reference type annotation. *)
           let* judgement = Term.normalise_integer_annotation ~env annotation in
-          assert (
-            match kind, Target.kind_of_typing_judgement judgement with
-            | Target.Integer, Target.Integer -> true);
-          Ok (Expression (Target.Reference (judgement, name)))
+          let* reference = require_kind kind (Target.Reference (judgement, name)) in
+          Ok (Expression reference)
+      | Source.T_Bool ->
+          let* judgement = Term.normalise_boolean_annotation annotation in
+          let* reference = require_kind kind (Target.Reference (judgement, name)) in
+          Ok (Expression reference)
       | _ -> Error Unimplemented
     )
   | None, _ | _, None -> Error (Violation 5)
@@ -52,6 +57,7 @@ let normalise_integer_root_annotated ~env annotation expr =
   match Target.kind_of_term term with
   | Target.Integer ->
       Ok (Target.RootAnnotated (judgement, term) : Target.integer Target.source_bound)
+  | _ -> Error (Violation 39)
 
 let rec normalise_integer_source_bound ~env (expr : Source.expr) =
   match expr.Source.ty_opt with
@@ -107,6 +113,7 @@ and normalise_source_type ~env (ty : Source.ty) : (some_source_type, error) resu
     | Source.PendingConstrained -> Error (Violation 6)
     | Source.Parameterized _ -> Error Unimplemented
   )
+  | Source.T_Bool -> Ok (SourceType Target.BooleanUnconstrained)
   | _ -> Error Unimplemented
 
 and normalise_source_expression ~env (expr : Source.expr) =
@@ -114,6 +121,8 @@ and normalise_source_expression ~env (expr : Source.expr) =
     | Source.E_Literal literal -> normalise_expression_literal literal
     | Source.E_Var name ->
       normalise_expression_var ~env ~annotation:expr.Source.ty_opt name
+    | Source.E_Unop (op, operand) ->
+      normalise_expression_unop ~env ~annotation:expr.Source.ty_opt op operand
     | Source.E_Binop (op, left, right) ->
       normalise_expression_binop ~env ~annotation:expr.Source.ty_opt op left right
     | Source.E_Arbitrary ty ->
@@ -121,23 +130,58 @@ and normalise_source_expression ~env (expr : Source.expr) =
       Ok (Expression (Target.Arbitrary ty))
     | _ -> Error Unimplemented
 
+and normalise_expression_unop ~env ~annotation op operand =
+  match op with
+  | Source.BNOT -> normalise_expression_unop_bnot ~env ~annotation operand
+  | _ -> Error Unimplemented
+
+and normalise_expression_unop_bnot ~env ~annotation operand =
+  let* Expression operand = normalise_source_expression ~env operand in
+  match Target.kind_of_expression operand with
+  | Target.Boolean -> (
+      match annotation with
+      | Some ty ->
+          let* judgement = Term.normalise_boolean_annotation ty in
+          Ok (Expression (Target.BooleanNot (judgement, operand)))
+      | None -> Error (Violation 42) (* Expected annotation on source expression after typing! *)
+    )
+  | _ -> Error (Violation 40)
+
 and normalise_expression_binop ~env ~annotation op left right =
   match op with
   | `ADD -> normalise_expression_binop_add ~env ~annotation left right
+  | `EQ -> normalise_expression_binop_eq ~env ~annotation left right
   | _ -> Error Unimplemented
 
 and normalise_expression_binop_add ~env ~annotation left right =
   let* Expression left = normalise_source_expression ~env left in
   let* Expression right = normalise_source_expression ~env right in
-  match Target.kind_of_expression left with
-  | Target.Integer -> (
-    (* An integer left operand requires an integer right operand. *)
-    match Target.kind_of_expression right with
-    | Target.Integer -> (
+  match Target.kind_of_expression left, Target.kind_of_expression right with
+  (* An integer left operand requires an integer right operand. *)
+  | Target.Integer, Target.Integer -> (
       match annotation with
       | Some ty ->
         let* judgement = Term.normalise_integer_annotation ~env ty in
         Ok (Expression (Target.IntegerAdd (judgement, left, right)))
       | None -> Error (Violation 7) (* Expected annotation on source expression after typing! *)
     )
-  )
+  (* Avoid enumerating all illegal forms. Once all legal forms are handled,
+     change this to Violation. *)
+  | _ -> Error Unimplemented
+
+and normalise_expression_binop_eq ~env ~annotation left right =
+  let* Expression left = normalise_source_expression ~env left in
+  let* Expression right = normalise_source_expression ~env right in
+  let* judgement =
+    match annotation with
+    | Some ty -> Term.normalise_boolean_annotation ty
+    | None -> Error (Violation 43) (* Expected annotation on source expression after typing! *)
+  in
+  match Target.kind_of_expression left, Target.kind_of_expression right with
+  | Target.Integer, Target.Integer ->
+      Ok (Expression (Target.IntegerEqual (judgement, left, right)))
+  | Target.Boolean, Target.Boolean ->
+      Ok (Expression (Target.BooleanEqual (judgement, left, right)))
+  (* Avoid enumerating all illegal forms. Once all legal forms are handled,
+     change this to Violation. *)
+  | _ -> Error Unimplemented

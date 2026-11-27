@@ -1,7 +1,9 @@
 type integer = Integer_kind
+type boolean = Boolean_kind
 
 type _ kind =
   | Integer : integer kind
+  | Boolean : boolean kind
 
 (* TODO: Constructor names overlap; some uses need explicit types
    to disambiguate them. *)
@@ -11,17 +13,25 @@ type _ kind =
    introduce another N requiring the same judgement. *)
 type 'kind term =
   | IntegerLiteral : Z.t -> integer term
+  | BooleanLiteral : bool -> boolean term
   | IntegerAdd : integer term * integer term -> integer term
   (* Symbolic normalisation can turn n+n into 2*n. *)
   | IntegerMul : integer term * integer term -> integer term
+  | BooleanNot : boolean term -> boolean term
+  | IntegerEqual : integer term * integer term -> boolean term
+  | BooleanEqual : boolean term * boolean term -> boolean term
   (* Carry a kind value so consumers can match on it when the index is abstract.
      The Reference constructor alone does not determine the kind. *)
   | Reference : 'kind kind * string -> 'kind term
 
 let kind_of_term : type k. k term -> k kind = function
   | IntegerLiteral _ -> Integer
+  | BooleanLiteral _ -> Boolean
   | IntegerAdd _ -> Integer
   | IntegerMul _ -> Integer
+  | BooleanNot _ -> Boolean
+  | IntegerEqual _ -> Boolean
+  | BooleanEqual _ -> Boolean
   | Reference (kind, _) -> kind
 
 type 'kind typing_judgement =
@@ -29,14 +39,26 @@ type 'kind typing_judgement =
       For simplicity, a singleton x is normalised to (x, x). *)
  | IntegerConstrained : (integer term * integer term) list -> integer typing_judgement
  | IntegerUnconstrained : integer typing_judgement
+ | BooleanUnconstrained : boolean typing_judgement
 
 let kind_of_typing_judgement : type k. k typing_judgement -> k kind = function
   | IntegerConstrained _ -> Integer
   | IntegerUnconstrained -> Integer
+  | BooleanUnconstrained -> Boolean
 
 type 'kind annotated_expr =
+  (* Literals: *)
   | IntegerLiteral : Z.t -> integer annotated_expr (* Literals need no separate typing judgement here - their types are intrinsic! *)
+  | BooleanLiteral : bool -> boolean annotated_expr
+  (* Integer Producing Operations:*)
+  (* - Binary Operations: *)
   | IntegerAdd : integer typing_judgement * integer annotated_expr * integer annotated_expr -> integer annotated_expr
+  (* Boolean Producing Operations: *)
+  (* - Unary Operations: *)
+  | BooleanNot : boolean typing_judgement * boolean annotated_expr -> boolean annotated_expr
+  (* - Equality Operations:*)
+  | IntegerEqual : boolean typing_judgement * integer annotated_expr * integer annotated_expr -> boolean annotated_expr
+  | BooleanEqual : boolean typing_judgement * boolean annotated_expr * boolean annotated_expr -> boolean annotated_expr
   | Reference : 'kind typing_judgement * string -> 'kind annotated_expr
   | Arbitrary : 'kind source_type -> 'kind annotated_expr
 
@@ -55,14 +77,20 @@ and 'kind source_type =
       For simplicity, a singleton x is normalised to (x, x). *)
  | IntegerConstrained : (integer source_bound * integer source_bound) list -> integer source_type
  | IntegerUnconstrained : integer source_type
+ | BooleanUnconstrained : boolean source_type
 
 let kind_of_source_type : type k. k source_type -> k kind = function
   | IntegerConstrained _ -> Integer
   | IntegerUnconstrained -> Integer
+  | BooleanUnconstrained -> Boolean
 
 let kind_of_expression : type k. k annotated_expr -> k kind = function
   | IntegerLiteral _ -> Integer
+  | BooleanLiteral _ -> Boolean
   | IntegerAdd _ -> Integer
+  | BooleanNot _ -> Boolean
+  | IntegerEqual _ -> Boolean
+  | BooleanEqual _ -> Boolean
   | Reference (judgement, _) -> kind_of_typing_judgement judgement
   | Arbitrary ty -> kind_of_source_type ty
 

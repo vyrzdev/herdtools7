@@ -17,6 +17,7 @@ let kind_of_reference ~env name =
 let normalise_term_literal literal =
   match literal with
   | Source.L_Int value -> Ok(Term (Target.IntegerLiteral value : Target.integer Target.term))
+  | Source.L_Bool value -> Ok(Term (Target.BooleanLiteral value : Target.boolean Target.term))
   | _ -> Error Common.Unimplemented
 
 let rec normalise_term ~env (expr: Source.expr) =
@@ -25,37 +26,62 @@ let rec normalise_term ~env (expr: Source.expr) =
   | Source.E_Var name ->
     let* Common.Kind kind = kind_of_reference ~env name in
     Ok (Term (Target.Reference (kind, name) : _ Target.term))
+  | Source.E_Unop (op, operand) -> normalise_term_unop ~env op operand
   | Source.E_Binop (op, left, right) -> normalise_term_binop ~env op left right
   | Source.E_Arbitrary _ -> Error Common.ArbitraryInAnnotation
   | _ -> Error Common.Unimplemented
+
+and normalise_term_unop ~env op operand =
+  match op with
+  | Source.BNOT -> normalise_term_unop_bnot ~env operand
+  | _ -> Error Common.Unimplemented
+
+and normalise_term_unop_bnot ~env operand =
+  let* Term operand = normalise_term ~env operand in
+  match Target.kind_of_term operand with
+  | Target.Boolean ->
+      Ok (Term (Target.BooleanNot operand : Target.boolean Target.term))
+  | _ -> Error (Common.Violation 29)
 
 and normalise_term_binop ~env op left right =
   match op with
   | `ADD -> normalise_term_binop_add ~env left right
   | `MUL -> normalise_term_binop_mul ~env left right
+  | `EQ -> normalise_term_binop_eq ~env left right
   | _ -> Error Common.Unimplemented
 
 and normalise_term_binop_add ~env left right =
   let* Term left = normalise_term ~env left in
   let* Term right = normalise_term ~env right in
-  match Target.kind_of_term left with
-  | Target.Integer -> (
-    (* An integer left operand requires an integer right operand. *)
-    match Target.kind_of_term right with
-    | Target.Integer -> (
+  match Target.kind_of_term left, Target.kind_of_term right with
+  (* An integer left operand requires an integer right operand. *)
+  | Target.Integer, Target.Integer ->
       Ok (Term (Target.IntegerAdd (left, right) : Target.integer Target.term))
-    )
-  )
+  (* Avoid enumerating all illegal forms. Once all legal forms are handled,
+     change this to Violation. *)
+  | _ -> Error Common.Unimplemented
 
 and normalise_term_binop_mul ~env left right =
   let* Term left = normalise_term ~env left in
   let* Term right = normalise_term ~env right in
-  match Target.kind_of_term left with
-  | Target.Integer -> (
-    match Target.kind_of_term right with
-    | Target.Integer ->
+  match Target.kind_of_term left, Target.kind_of_term right with
+  | Target.Integer, Target.Integer ->
       Ok (Term (Target.IntegerMul (left, right) : Target.integer Target.term))
-  )
+  (* Avoid enumerating all illegal forms. Once all legal forms are handled,
+     change this to Violation. *)
+  | _ -> Error Common.Unimplemented
+
+and normalise_term_binop_eq ~env left right =
+  let* Term left = normalise_term ~env left in
+  let* Term right = normalise_term ~env right in
+  match Target.kind_of_term left, Target.kind_of_term right with
+  | Target.Integer, Target.Integer ->
+      Ok (Term (Target.IntegerEqual (left, right) : Target.boolean Target.term))
+  | Target.Boolean, Target.Boolean ->
+      Ok (Term (Target.BooleanEqual (left, right) : Target.boolean Target.term))
+  (* Avoid enumerating all illegal forms. Once all legal forms are handled,
+     change this to Violation. *)
+  | _ -> Error Common.Unimplemented
 
 let normalise_integer_constraint ~env = function
   | Source.Constraint_Exact expr -> (
@@ -63,6 +89,7 @@ let normalise_integer_constraint ~env = function
     match Target.kind_of_term term with
     | Target.Integer ->  Ok ((term, term) :
             Target.integer Target.term * Target.integer Target.term)
+    | _ -> Error (Common.Violation 35)
   )
   | Source.Constraint_Range (lower, upper) -> (
       let* Term lower = normalise_term ~env lower in
@@ -70,6 +97,7 @@ let normalise_integer_constraint ~env = function
       match (Target.kind_of_term lower, Target.kind_of_term upper) with
       | (Target.Integer, Target.Integer) -> Ok ((lower, upper) :
               Target.integer Target.term * Target.integer Target.term)
+      | _ -> Error (Common.Violation 36)
   )
 
 let rec normalise_integer_constraints ~env = function
@@ -99,3 +127,10 @@ let normalise_integer_annotation ~env (annotation : Source.ty) :
   )
   | Source.T_Named _ -> Error Common.Unimplemented
   | _ -> Error (Common.Violation 4) (* Got non-integer annotation on integer expression! *)
+
+let normalise_boolean_annotation (annotation : Source.ty) :
+    (Target.boolean Target.typing_judgement, error) result =
+  match annotation.Source.desc with
+  | Source.T_Bool -> Ok Target.BooleanUnconstrained
+  | Source.T_Named _ -> Error Common.Unimplemented
+  | _ -> Error (Common.Violation 41) (* Got non-boolean annotation on boolean expression! *)
