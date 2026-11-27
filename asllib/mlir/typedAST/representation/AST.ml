@@ -58,6 +58,9 @@ and source_type =
  | IntegerConstrained of source_constraint list
  | IntegerUnconstrained
 
+type assignment_target =
+  | Variable of string (* TODO: For now, We drop typing-judgements from assignment targets, they are of questionable value. *)
+
 (* TODO: Use a limited GADT to restrict return vs Procedure return?*)
 type statement =
   | Pass
@@ -73,6 +76,10 @@ type statement =
       initialiser : annotated_expr;
     }
   | FunctionReturn of annotated_expr
+  | MutableAssignment of {
+    target: assignment_target;
+    rhs: annotated_expr;
+  }
   | ProcedureReturn
 
 type declaration =
