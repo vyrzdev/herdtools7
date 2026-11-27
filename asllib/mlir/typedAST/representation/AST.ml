@@ -3,7 +3,7 @@
 (* TODO: Constructor names overlap; some uses need explicit types
    to disambiguate them. *)
 
-(* Source types contain annotated expressions; judgement bounds contain terms.
+(* Judgement bounds contain unannotated terms.
    Giving a reference N its full singleton judgement integer {N} would
    introduce another N requiring the same judgement. *)
 (* TODO: Revisit operation disambiguation if a consumer needs it.
@@ -11,6 +11,8 @@
    to base disambiguation on. Its necessity has not been shown for either. *)
 type term_binop =
   | Add
+  (* Symbolic normalisation can turn n+n into 2*n. *)
+  | Mul
 
 type term =
   | IntegerLiteral of Z.t
@@ -35,11 +37,20 @@ type annotated_expr =
   | Reference of string (* TODO: For now, We drop typing-judgements from references, they are of questionable value. *)
   | Arbitrary of source_type
 
+(* Symbolic normalisation handles our literal/reference/ADD bounds. It copies
+   the original type annotation onto the new root, leaving its operands unannotated.
+   However, it would leave some expressions, e.g. n MOD 2, unchanged,
+   including their operand annotations.
+   Implement Annotated now for such bounds when we support them. *)
+and source_bound =
+  | Annotated of annotated_expr
+  | RootAnnotated of typing_judgement * term
+
 (* An ARBITRARY initialiser may evaluate these bounds. Keep {e} distinct
    from {e..e}: the first contains one evaluation of e, the second two. *)
 and source_constraint =
-  | Exact of annotated_expr
-  | Range of annotated_expr * annotated_expr
+  | Exact of source_bound
+  | Range of source_bound * source_bound
 
 (* TODO: Working name! *)
 and source_type =
