@@ -78,6 +78,11 @@ let rec normalise_integer_source_bound ~env (expr : Source.expr) =
           | None, None -> normalise_integer_root_annotated ~env annotation expr
           | Some _, None | None, Some _ -> Error (Violation 12)
         )
+      | Source.E_Cond _ ->
+          (* Symbolic normalisation leaves conditional bounds unchanged. *)
+          let* Expression expr = normalise_source_expression ~env expr in
+          let* expr = require_kind Target.Integer expr in
+          Ok (Target.Annotated expr)
       | _ -> Error Unimplemented
     )
   | None -> Error (Violation 11) (* Expected the checked source bound's root annotation. *)
@@ -125,10 +130,27 @@ and normalise_source_expression ~env (expr : Source.expr) =
       normalise_expression_unop ~env ~annotation:expr.Source.ty_opt op operand
     | Source.E_Binop (op, left, right) ->
       normalise_expression_binop ~env ~annotation:expr.Source.ty_opt op left right
+    | Source.E_Cond (condition, if_true, if_false) ->
+      normalise_expression_conditional ~env ~annotation:expr.Source.ty_opt
+        condition if_true if_false
     | Source.E_Arbitrary ty ->
       let* SourceType ty = normalise_source_type ~env ty in
       Ok (Expression (Target.Arbitrary ty))
     | _ -> Error Unimplemented
+
+and normalise_expression_conditional ~env ~annotation condition if_true if_false =
+  let* Expression condition = normalise_source_expression ~env condition in
+  let* condition = require_kind Target.Boolean condition in
+  let* Expression if_true = normalise_source_expression ~env if_true in
+  let* Expression if_false = normalise_source_expression ~env if_false in
+  let kind = Target.kind_of_expression if_true in
+  let* if_false = require_kind kind if_false in
+  let* judgement =
+    match annotation with
+    | Some ty -> Term.normalise_annotation ~env kind ty
+    | None -> Error (Violation 45) (* Expected annotation on source expression after typing! *)
+  in
+  Ok (Expression (Target.Conditional (judgement, condition, if_true, if_false)))
 
 and normalise_expression_unop ~env ~annotation op operand =
   match op with

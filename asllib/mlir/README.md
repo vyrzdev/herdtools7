@@ -4,16 +4,26 @@ This prototype represents selected guarantees established by ASLRef’s type che
 
 ## Scope
 
-- **Expressions:** integer literals, addition, local references and `ARBITRARY`.
-- **Types:** unconstrained integers, singleton constraints and ranges.
-- **Statements:** pass, sequence, local `let` and `var` declarations, and return.
+- **Expressions:** integer and Boolean literals, integer addition, Boolean negation,
+  integer and Boolean equality, conditionals, local references and `ARBITRARY`.
+- **Types:** Booleans, unconstrained integers, singleton constraints and ranges.
+- **Statements:** pass, sequence, conditionals, local `let` and `var` declarations,
+  and return.
 - **Subprograms:** functions and procedures with ASL bodies, without parameters or arguments.
 
 Terms also support multiplication introduced by symbolic normalisation.
 
+Conditional expressions retain their result judgement and require a Boolean
+condition and branches of the same kind. Conditional statements keep branch-local
+declarations within their branch.
+
 ## Implementation
 
 `typedAST/representation/AST.ml` defines the model. Expressions and terms are indexed by kind; source types and typing judgements have distinct annotation structures. Statement indices carry the enclosing subprogram’s return requirement.
+
+Source bounds distinguish fully annotated expressions (`Annotated`) from terms
+with only a root judgement (`RootAnnotated`). Symbolic normalisation can produce
+the latter, while leaving conditional bounds and their operand annotations intact.
 
 Within `typedAST/normalisation/`:
 

@@ -55,6 +55,19 @@ let rec normalise_statement : type k.
       let* env, first = normalise_statement ~env ~return_kind first in
       let* env, second = normalise_statement ~env ~return_kind second in
       Ok (env, Target.Sequence (first, second))
+  | Source.S_Cond (condition, if_true, if_false) ->
+      let* Expression.Expression condition =
+        Expression.normalise_source_expression ~env condition
+        |> Result.map_error (fun error -> Expression_error error)
+      in
+      let* condition =
+        Expression.require_kind Target.Boolean condition
+        |> Result.map_error (fun error -> Expression_error error)
+      in
+      (* Branch-local declarations must not escape into the other branch or beyond. *)
+      let* _, if_true = normalise_statement ~env ~return_kind if_true in
+      let* _, if_false = normalise_statement ~env ~return_kind if_false in
+      Ok (env, Target.Conditional (condition, if_true, if_false))
   | Source.S_Decl (keyword, Source.LDI_Var name, source_type, Some expr) ->
       normalise_statement_decl ~env keyword name source_type expr
   | Source.S_Return expr -> (

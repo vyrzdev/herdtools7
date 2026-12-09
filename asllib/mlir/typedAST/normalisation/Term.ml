@@ -14,6 +14,14 @@ let kind_of_reference ~env name =
   | Some (Environment.Binding kind) -> Ok (Common.Kind kind)
   | None -> Error (Common.Violation 1)
 
+let require_kind : type k other.
+    k Target.kind -> other Target.term -> (k Target.term, error) result =
+ fun kind term ->
+  match kind, Target.kind_of_term term with
+  | Target.Integer, Target.Integer -> Ok term
+  | Target.Boolean, Target.Boolean -> Ok term
+  | _ -> Error (Common.Violation 44)
+
 let normalise_term_literal literal =
   match literal with
   | Source.L_Int value -> Ok(Term (Target.IntegerLiteral value : Target.integer Target.term))
@@ -28,8 +36,18 @@ let rec normalise_term ~env (expr: Source.expr) =
     Ok (Term (Target.Reference (kind, name) : _ Target.term))
   | Source.E_Unop (op, operand) -> normalise_term_unop ~env op operand
   | Source.E_Binop (op, left, right) -> normalise_term_binop ~env op left right
+  | Source.E_Cond (condition, if_true, if_false) ->
+      normalise_term_conditional ~env condition if_true if_false
   | Source.E_Arbitrary _ -> Error Common.ArbitraryInAnnotation
   | _ -> Error Common.Unimplemented
+
+and normalise_term_conditional ~env condition if_true if_false =
+  let* Term condition = normalise_term ~env condition in
+  let* condition = require_kind Target.Boolean condition in
+  let* Term if_true = normalise_term ~env if_true in
+  let* Term if_false = normalise_term ~env if_false in
+  let* if_false = require_kind (Target.kind_of_term if_true) if_false in
+  Ok (Term (Target.Conditional (condition, if_true, if_false) : _ Target.term))
 
 and normalise_term_unop ~env op operand =
   match op with
@@ -134,3 +152,11 @@ let normalise_boolean_annotation (annotation : Source.ty) :
   | Source.T_Bool -> Ok Target.BooleanUnconstrained
   | Source.T_Named _ -> Error Common.Unimplemented
   | _ -> Error (Common.Violation 41) (* Got non-boolean annotation on boolean expression! *)
+
+let normalise_annotation : type k.
+    env:Environment.t -> k Target.kind -> Source.ty ->
+    (k Target.typing_judgement, error) result =
+ fun ~env kind annotation ->
+  match kind with
+  | Target.Integer -> normalise_integer_annotation ~env annotation
+  | Target.Boolean -> normalise_boolean_annotation annotation

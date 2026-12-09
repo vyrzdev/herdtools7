@@ -20,11 +20,12 @@ type 'kind term =
   | BooleanNot : boolean term -> boolean term
   | IntegerEqual : integer term * integer term -> boolean term
   | BooleanEqual : boolean term * boolean term -> boolean term
+  | Conditional : boolean term * 'kind term * 'kind term -> 'kind term
   (* Carry a kind value so consumers can match on it when the index is abstract.
      The Reference constructor alone does not determine the kind. *)
   | Reference : 'kind kind * string -> 'kind term
 
-let kind_of_term : type k. k term -> k kind = function
+let rec kind_of_term : type k. k term -> k kind = function
   | IntegerLiteral _ -> Integer
   | BooleanLiteral _ -> Boolean
   | IntegerAdd _ -> Integer
@@ -32,6 +33,9 @@ let kind_of_term : type k. k term -> k kind = function
   | BooleanNot _ -> Boolean
   | IntegerEqual _ -> Boolean
   | BooleanEqual _ -> Boolean
+  (* A chain of conditionals can make repeated kind checks quadratic.
+     TODO: Consider the value of expression kinding. *)
+  | Conditional (_, if_true, _) -> kind_of_term if_true
   | Reference (kind, _) -> kind
 
 type 'kind typing_judgement =
@@ -59,14 +63,14 @@ type 'kind annotated_expr =
   (* - Equality Operations:*)
   | IntegerEqual : boolean typing_judgement * integer annotated_expr * integer annotated_expr -> boolean annotated_expr
   | BooleanEqual : boolean typing_judgement * boolean annotated_expr * boolean annotated_expr -> boolean annotated_expr
+  (* Conditionals: *)
+  | Conditional : 'kind typing_judgement * boolean annotated_expr * 'kind annotated_expr * 'kind annotated_expr -> 'kind annotated_expr
   | Reference : 'kind typing_judgement * string -> 'kind annotated_expr
   | Arbitrary : 'kind source_type -> 'kind annotated_expr
 
-(* Symbolic normalisation handles our literal/reference/ADD bounds. It copies
-   the original type annotation onto the new root, leaving its operands unannotated.
-   However, it would leave some expressions, e.g. n MOD 2, unchanged,
-   including their operand annotations.
-   Implement Annotated now for such bounds when we support them. *)
+(* Symbolic normalisation can rebuild a bound with only its root annotation.
+   It leaves some expressions, e.g. conditionals, unchanged, including their
+   operand annotations. *)
 and 'kind source_bound =
   | Annotated of 'kind annotated_expr
   | RootAnnotated of 'kind typing_judgement * 'kind term
@@ -91,6 +95,7 @@ let kind_of_expression : type k. k annotated_expr -> k kind = function
   | BooleanNot _ -> Boolean
   | IntegerEqual _ -> Boolean
   | BooleanEqual _ -> Boolean
+  | Conditional (judgement, _, _, _) -> kind_of_typing_judgement judgement
   | Reference (judgement, _) -> kind_of_typing_judgement judgement
   | Arbitrary ty -> kind_of_source_type ty
 
@@ -103,6 +108,7 @@ type procedure_return = Procedure_return
 type 'kind statement =
   | Pass : 'kind statement
   | Sequence : 'kind statement * 'kind statement -> 'kind statement
+  | Conditional : boolean annotated_expr * 'kind statement * 'kind statement -> 'kind statement
   (* The declaration's value kind is existential, independent of the return kind.
      Its optional source type and initialiser share that kind. *)
   | ImmutableDeclaration : {
