@@ -45,6 +45,29 @@ let normalise_statement_decl ~env keyword name source_type expr =
   let binding = Environment.Binding (Target.kind_of_expression initialiser) in
   Ok (Environment.add name binding env, statement)
 
+let normalise_statement_assignment ~env (target : Source.lexpr) expr =
+  match target.Source.desc with
+  | Source.LE_Var name -> (
+      match Environment.find_opt name env, target.Source.ty_opt with
+      | Some (Environment.Binding kind), Some annotation ->
+          let* judgement =
+            Term.normalise_annotation ~env kind annotation
+            |> Result.map_error (fun error -> Expression_error error)
+          in
+          let* Expression.Expression value =
+            Expression.normalise_source_expression ~env expr
+            |> Result.map_error (fun error -> Expression_error error)
+          in
+          let* value =
+            Expression.require_kind kind value
+            |> Result.map_error (fun error -> Expression_error error)
+          in
+          Ok (env, Target.Assignment { name; judgement; value })
+      | None, _ -> Error (Violation 46) (* Expected a declared local assignment target. *)
+      | _, None -> Error (Violation 47) (* Expected annotation on assignment target after typing. *)
+    )
+  | _ -> Error Unimplemented
+
 let rec normalise_statement : type k.
     env:Environment.t -> return_kind:k return_kind ->
     Source.stmt -> (Environment.t * k Target.statement, error) result =
@@ -70,6 +93,8 @@ let rec normalise_statement : type k.
       Ok (env, Target.Conditional (condition, if_true, if_false))
   | Source.S_Decl (keyword, Source.LDI_Var name, source_type, Some expr) ->
       normalise_statement_decl ~env keyword name source_type expr
+  | Source.S_Assign (target, expr) ->
+      normalise_statement_assignment ~env target expr
   | Source.S_Return expr -> (
       match return_kind, expr with
       | Value kind, Some expr ->

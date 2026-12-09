@@ -8,7 +8,7 @@ This prototype represents selected guarantees established by ASLRef’s type che
   integer and Boolean equality, conditionals, local references and `ARBITRARY`.
 - **Types:** Booleans, unconstrained integers, singleton constraints and ranges.
 - **Statements:** pass, sequence, conditionals, local `let` and `var` declarations,
-  and return.
+  assignment to local variables, and return.
 - **Subprograms:** functions and procedures with ASL bodies, without parameters or arguments.
 
 Terms also support multiplication introduced by symbolic normalisation.
@@ -16,6 +16,10 @@ Terms also support multiplication introduced by symbolic normalisation.
 Conditional expressions retain their result judgement and require a Boolean
 condition and branches of the same kind. Conditional statements keep branch-local
 declarations within their branch.
+
+Assignments retain the destination's typing judgement separately from the assigned
+expression's judgement. ASLRef checks mutability and type satisfaction before
+normalisation; the TypedAST constructor requires agreement in kind.
 
 ## Implementation
 

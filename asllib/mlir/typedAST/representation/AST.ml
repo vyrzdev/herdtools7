@@ -121,6 +121,11 @@ type 'kind statement =
       source_type : 'value_kind source_type option;
       initialiser : 'value_kind annotated_expr;
     } -> 'kind statement
+  | Assignment : {
+      name : string;
+      judgement : 'value_kind typing_judgement;
+      value : 'value_kind annotated_expr;
+    } -> 'kind statement
   | Return : 'kind annotated_expr -> 'kind statement
   | ProcedureReturn : procedure_return statement
 
