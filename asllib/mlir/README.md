@@ -47,6 +47,22 @@ Within `typedAST/normalisation/`:
 `SSA/representation/AST.ml` defines the structured SSA representation;
 `SSA/lowering/` lowers TypedAST computations and bodies into it.
 
+`SSA/reachability/Program.analyse` analyses lowered subprograms. Original
+judgements stay unchanged; derived integer interval unions and Boolean facts
+are intersected with their bounds. Symbolic judgement bounds read SSA facts.
+Constants, addition, negation, equality and conditional expressions propagate
+facts. Guard assumptions follow comparisons through declaration aliases.
+
+Conditional bodies join kind-indexed result sequences. Returning arms contribute
+return facts, but no continuation values. Separate reports record definition
+facts and feasible conditional arms; expression sites use SSA identities, while
+statement sites use structural paths (statement index, branch index, then nested
+statement index; branch 0 is true). Reports describe arm entry, not termination.
+Joins retain unary facts, not correlations between different results.
+
+This is the kinded comparison baseline. Loop analysis and CLI integration are
+deferred; encountering a reachable loop returns `Unsupported_loop`.
+
 ## Running
 
 With ASLRef’s build dependencies installed in the active opam switch, run from `asllib/`:
