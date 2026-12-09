@@ -37,3 +37,5 @@ let rec run (ast : Asllib.AST.t) : (Target.declaration list, error) result =
       in
       let* rest = run rest in
       Ok (decl :: rest)
+
+let lower_to_ssa = Ssa.Lowering.Program.lower

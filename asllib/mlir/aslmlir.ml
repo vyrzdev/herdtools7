@@ -16,9 +16,14 @@ let run files =
   (* Typecheck and annotate the AST *)
   let typed_ast, _ = Asllib.Typing.TypeCheckDefault.type_check_ast ast in
 
-  (* Normalise the typed AST.t *)
+  (* Normalise the typed AST.t, then lower it to SSA. *)
   match Pipeline.run typed_ast with
-  | Ok _ -> 0
+  | Ok typed_ast -> (
+      match Pipeline.lower_to_ssa typed_ast with
+      | Ok _ -> 0
+      | Error error ->
+          Format.eprintf "%a@." Ssa.Lowering.Program.pp_error error;
+          1)
   | Error error ->
       Format.eprintf "%a@." Pipeline.pp_error error;
       1

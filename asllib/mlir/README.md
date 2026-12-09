@@ -26,7 +26,7 @@ While loops retain their condition, body and optional limit. The limit uses the
 same source-bound representation as integer constraints because typing applies
 symbolic normalisation to both. It is evaluated once before the first condition;
 the condition is evaluated before each iteration. Body-local declarations stay
-within the body. Lowering must implement the iteration limit and its failure path.
+within the body. Later lowering must implement the iteration limit and its failure path.
 
 ## Implementation
 
@@ -43,7 +43,9 @@ Within `typedAST/normalisation/`:
 - `Statement.ml` and `Declaration.ml` handle statements and subprograms.
 - `Environment.ml` records the kinds of local bindings.
 
-`Pipeline.ml` connects declaration normalisation to the executable.
+`Pipeline.ml` exposes declaration normalisation and SSA lowering to the executable.
+`SSA/representation/AST.ml` defines the structured SSA representation;
+`SSA/lowering/` lowers TypedAST computations and bodies into it.
 
 ## Running
 
@@ -54,7 +56,8 @@ opam exec -- dune build --root . mlir/aslmlir.exe
 opam exec -- dune exec --root . mlir/aslmlir.exe -- /path/to/program.asl
 ```
 
-The executable parses ASLv1, typechecks, and constructs the TypedAST. Multiple files are combined in command-line order before typing.
+The executable parses ASLv1, typechecks, constructs the TypedAST, and lowers it to
+SSA. Multiple files are combined in command-line order before typing.
 
 Success is silent and exits with status zero. Failures produce a diagnostic and a nonzero exit status.
 
@@ -63,3 +66,5 @@ Success is silent and exits with status zero. Failures produce a diagnostic and 
 - **`Unimplemented`** — a form outside the supported subset.
 - **`Violation #n`** — a failed assumption of the normaliser, numbered for tracking.
 - **`PrecisionLoss` / `ArbitraryInAnnotation`** — deferred handling of typing annotations with lost precision or containing `ARBITRARY`.
+- **`SSA lowering failed`** — a failure after TypedAST normalisation, identifying
+  the subprogram and the lowerer's diagnostic.
