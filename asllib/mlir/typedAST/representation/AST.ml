@@ -109,6 +109,12 @@ type 'kind statement =
   | Pass : 'kind statement
   | Sequence : 'kind statement * 'kind statement -> 'kind statement
   | Conditional : boolean annotated_expr * 'kind statement * 'kind statement -> 'kind statement
+  (* Evaluate the limit once, before the first condition, even for zero iterations. *)
+  | While : {
+      condition : boolean annotated_expr;
+      limit : integer source_bound option;
+      body : 'kind statement;
+    } -> 'kind statement
   (* The declaration's value kind is existential, independent of the return kind.
      Its optional source type and initialiser share that kind. *)
   | ImmutableDeclaration : {

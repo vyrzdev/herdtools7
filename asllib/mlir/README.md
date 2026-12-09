@@ -7,8 +7,9 @@ This prototype represents selected guarantees established by ASLRef’s type che
 - **Expressions:** integer and Boolean literals, integer addition, Boolean negation,
   integer and Boolean equality, conditionals, local references and `ARBITRARY`.
 - **Types:** Booleans, unconstrained integers, singleton constraints and ranges.
-- **Statements:** pass, sequence, conditionals, local `let` and `var` declarations,
-  assignment to local variables, and return.
+- **Statements:** pass, sequence, conditionals, `while` loops with optional
+  `looplimit`, local `let` and `var` declarations, assignment to local variables,
+  and return.
 - **Subprograms:** functions and procedures with ASL bodies, without parameters or arguments.
 
 Terms also support multiplication introduced by symbolic normalisation.
@@ -20,6 +21,12 @@ declarations within their branch.
 Assignments retain the destination's typing judgement separately from the assigned
 expression's judgement. ASLRef checks mutability and type satisfaction before
 normalisation; the TypedAST constructor requires agreement in kind.
+
+While loops retain their condition, body and optional limit. The limit uses the
+same source-bound representation as integer constraints because typing applies
+symbolic normalisation to both. It is evaluated once before the first condition;
+the condition is evaluated before each iteration. Body-local declarations stay
+within the body. Lowering must implement the iteration limit and its failure path.
 
 ## Implementation
 

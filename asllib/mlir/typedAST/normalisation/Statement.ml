@@ -91,6 +91,27 @@ let rec normalise_statement : type k.
       let* _, if_true = normalise_statement ~env ~return_kind if_true in
       let* _, if_false = normalise_statement ~env ~return_kind if_false in
       Ok (env, Target.Conditional (condition, if_true, if_false))
+  | Source.S_While (condition, limit, body) ->
+      let* limit =
+        match limit with
+        | None -> Ok None
+        | Some limit ->
+            let* limit =
+              Expression.normalise_integer_source_bound ~env limit
+              |> Result.map_error (fun error -> Expression_error error)
+            in
+            Ok (Some limit)
+      in
+      let* Expression.Expression condition =
+        Expression.normalise_source_expression ~env condition
+        |> Result.map_error (fun error -> Expression_error error)
+      in
+      let* condition =
+        Expression.require_kind Target.Boolean condition
+        |> Result.map_error (fun error -> Expression_error error)
+      in
+      let* _, body = normalise_statement ~env ~return_kind body in
+      Ok (env, Target.While { condition; limit; body })
   | Source.S_Decl (keyword, Source.LDI_Var name, source_type, Some expr) ->
       normalise_statement_decl ~env keyword name source_type expr
   | Source.S_Assign (target, expr) ->
