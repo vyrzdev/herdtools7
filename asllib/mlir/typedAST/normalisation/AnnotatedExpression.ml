@@ -42,6 +42,7 @@ let normalise_expression_binop ~annotation op : (Target.annotated_binop, error) 
     )
   | _ -> Error Unimplemented
 
+(* Called only for compound bounds whose children have no annotations. *)
 let normalise_root_annotated annotation expr =
   let* judgement = Judgement.normalise annotation in
   let* expr = UnannotatedExpression.normalise_unannotated_expression expr in
@@ -53,10 +54,17 @@ let rec normalise_integer_source_bound (expr : Source.expr) =
   match expr.Source.ty_opt with
   | Some annotation -> (
       match expr.Source.desc with
-      (* A bound may reduce to a literal while retaining a wider annotation.
-         Keep that annotation rather than using the literal's singleton type. *)
-      | Source.E_Literal _ | Source.E_Var _ ->
-          normalise_root_annotated annotation expr
+      (* A literal's type is intrinsic. Discard the retained root judgement,
+         including when symbolic normalisation reduced a compound bound to it. *)
+      | Source.E_Literal literal ->
+          let* expr = normalise_expression_literal literal in
+          Ok (Target.Annotated expr)
+      (* Discard reference judgements here, as we do for other reference expressions.
+         Both leaf forms use Annotated. RootAnnotated is reserved for compound
+         bounds, though their operands may still be literals or references. *)
+      | Source.E_Var name ->
+          let* expr = normalise_expression_var name in
+          Ok (Target.Annotated expr)
       | Source.E_Binop (_, left, right) -> (
           (* Symbolic normalisation rebuilds both operands without annotations,
              or returns the original expression with both annotations intact. *)

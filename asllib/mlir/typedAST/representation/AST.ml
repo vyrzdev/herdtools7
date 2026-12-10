@@ -48,6 +48,9 @@ type unannotated_binop =
   | BooleanAnd
 
 type unannotated_expr =
+  (* Literals may occur inside compound bounds. A literal at the whole bound's
+     root uses Annotated instead: its intrinsic type replaces the root judgement.
+     Normalisation never puts it at the root of a RootAnnotated expression. *)
   | IntegerLiteral of Z.t
   | BooleanLiteral of bool
   | Unop of unannotated_unop * unannotated_expr
@@ -55,6 +58,8 @@ type unannotated_expr =
   | Conditional of unannotated_expr * unannotated_expr * unannotated_expr
   | Reference of string
 
+(* Normalisation produces this only for compound bounds with unannotated children.
+   Literal and reference roots use Annotated; both remain permitted as operands. *)
 type root_annotated_expr = {
   judgement : typing_judgement;
   expr : unannotated_expr;
@@ -79,11 +84,10 @@ type annotated_expr =
   | Reference of string (* TODO: For now, We drop typing-judgements from references, they are of questionable value. *)
   | Arbitrary of source_type
 
-(* Symbolic normalisation handles our literal/reference/ADD bounds. It copies
-   the original type annotation onto the new root, leaving its operands unannotated.
-   However, it would leave some expressions, e.g. n MOD 2, unchanged,
-   including their operand annotations.
-   Implement Annotated now for such bounds when we support them. *)
+(* Symbolic normalisation can rebuild a compound bound with only its root annotation,
+   or leave expressions such as n MOD 2 unchanged with their operand annotations.
+   Preserve that distinction for compound bounds. Literal and reference roots
+   always use Annotated. *)
 and source_bound =
   | Annotated of annotated_expr
   | RootAnnotated of root_annotated_expr

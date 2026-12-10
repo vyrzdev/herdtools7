@@ -6,7 +6,7 @@ let (let*) = Result.bind
 let emit_local_decl env name expr =
   (* Resolve the RHS and its judgements before changing the source binding. *)
   let* rhs = AnnotatedExpression.lower_expression env expr in
-  let result = Environment.fresh_identity env in
+  let result = Environment.fresh_source_identity env in
   Environment.bind env name result;
   Ok (Target.LocalDecl (result, rhs))
 
@@ -26,8 +26,8 @@ let lower_statement env body =
         let* operation = emit_local_decl env name rhs in
         lower (operation :: operations) rest
     | Source.FunctionReturn expr :: _ ->
-        let* computation = AnnotatedExpression.lower_expression env expr in
-        Ok (List.rev operations, Some (Target.FunctionReturn computation))
+        let* atom = AnnotatedExpression.lower_expression env expr in
+        Ok (List.rev operations, Some (Target.FunctionReturn atom))
     | Source.ProcedureReturn :: _ ->
         Ok (List.rev operations, Some Target.ProcedureReturn)
   in

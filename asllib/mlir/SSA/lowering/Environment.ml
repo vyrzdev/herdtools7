@@ -1,17 +1,17 @@
 module Names = Map.Make (String)
 
 type t = {
-  mutable next_identity : Representation.AST.identity;
-  mutable bindings : Representation.AST.identity Names.t;
+  mutable next_source_identity : int;
+  mutable bindings : Representation.AST.source_identity Names.t;
 }
 
-(* Share the allocator with nested computations and annotation bounds. *)
-let create () = { next_identity = 0; bindings = Names.empty }
+(* Executable computations share this allocator. Judgement terms allocate locally. *)
+let create () = { next_source_identity = 0; bindings = Names.empty }
 
-let fresh_identity env =
-  let result = env.next_identity in
-  env.next_identity <- result + 1;
-  result
+let fresh_source_identity env =
+  let result = env.next_source_identity in
+  env.next_source_identity <- result + 1;
+  Representation.AST.SourceIdentity result
 
 let bind env name result =
   env.bindings <- Names.add name result env.bindings

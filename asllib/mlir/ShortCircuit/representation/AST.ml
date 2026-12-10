@@ -46,6 +46,9 @@ type unannotated_expr =
   | Conditional of unannotated_expr * unannotated_expr * unannotated_expr
   | Reference of string
 
+(* TypedAST normalisation reserves this for compound bounds. Literals and references
+   can be operands, but a leaf bound uses Annotated. Short-circuit lowering keeps
+   compound roots compound. *)
 type root_annotated_expr = {
   judgement : typing_judgement;
   expr : unannotated_expr;
