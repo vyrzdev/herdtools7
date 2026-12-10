@@ -2,4 +2,4 @@
 
 (library
  (name ssa)
- (libraries zarith))
+ (libraries typed_ast zarith))
