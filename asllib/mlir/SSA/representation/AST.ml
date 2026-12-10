@@ -1,11 +1,16 @@
 type identity = int
 
+type term_unop =
+  | BooleanNot
+
 type term_binop =
   | Add
   | Mul
 
 type term_operation =
   | IntegerLiteral of Z.t
+  | BooleanLiteral of bool
+  | Unop of term_unop * identity
   | Binop of term_binop * identity * identity
   | Reference of identity
 
@@ -25,12 +30,18 @@ type term_computation = {
 type typing_judgement =
   | IntegerConstrained of (term_computation * term_computation) list
   | IntegerUnconstrained
+  | BooleanUnconstrained
+
+type annotated_unop =
+  | BooleanNot
 
 type annotated_binop =
   | Add of typing_judgement
 
 type annotated_operation =
   | IntegerLiteral of Z.t
+  | BooleanLiteral of bool
+  | Unop of annotated_unop * identity
   | Binop of annotated_binop * identity * identity
   | Reference of identity
   | Arbitrary of source_type
@@ -62,6 +73,7 @@ and source_type =
   (* The constraints form a union. *)
   | IntegerConstrained of source_constraint list
   | IntegerUnconstrained
+  | BooleanUnconstrained
 
 type subprogram_operation =
   | LocalDecl of identity * annotated_computation

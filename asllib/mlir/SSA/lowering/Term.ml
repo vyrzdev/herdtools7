@@ -12,6 +12,10 @@ let materialise_operand env definitions (operation : Target.term_operation) =
       let result = Environment.fresh_identity env in
       (({ Target.result; operation } : Target.term_definition) :: definitions, result)
 
+let lower_term_unop (op : Source.term_unop) : Target.term_unop =
+  match op with
+  | Source.BooleanNot -> Target.BooleanNot
+
 let lower_term_binop (op : Source.term_binop) : Target.term_binop =
   match op with
   | Source.Add -> Target.Add
@@ -26,6 +30,12 @@ let lower_term env term : (Target.term_computation, Common.error) result =
         Ok (definitions, Target.Reference result)
     | Source.IntegerLiteral value ->
         Ok (definitions, Target.IntegerLiteral value)
+    | Source.BooleanLiteral value ->
+        Ok (definitions, Target.BooleanLiteral value)
+    | Source.Unop (op, operand) ->
+        let* definitions, operand = lower definitions operand in
+        let definitions, operand = materialise_operand env definitions operand in
+        Ok (definitions, Target.Unop (lower_term_unop op, operand))
     | Source.Binop (op, left, right) ->
         let* definitions, left = lower definitions left in
         let definitions, left = materialise_operand env definitions left in

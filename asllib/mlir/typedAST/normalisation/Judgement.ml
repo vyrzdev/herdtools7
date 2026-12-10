@@ -29,6 +29,7 @@ let rec normalise_integer_constraints = function
 let normalise (annotation : Source.ty) :
     (Target.typing_judgement, error) result =
   match annotation.Source.desc with
+  | Source.T_Bool -> Ok Target.BooleanUnconstrained
   | Source.T_Int constraint_kind -> (
       match constraint_kind with
       | Source.UnConstrained -> Ok Target.IntegerUnconstrained

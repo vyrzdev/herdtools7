@@ -9,6 +9,9 @@
 (* TODO: Revisit operation disambiguation if a consumer needs it.
    Expressions expose types through their judgements; terms have no annotations
    to base disambiguation on. Its necessity has not been shown for either. *)
+type term_unop =
+  | BooleanNot
+
 type term_binop =
   | Add
   (* Symbolic normalisation can turn n+n into 2*n. *)
@@ -16,6 +19,8 @@ type term_binop =
 
 type term =
   | IntegerLiteral of Z.t
+  | BooleanLiteral of bool
+  | Unop of term_unop * term
   | Binop of term_binop * term * term
   | Reference of string
 
@@ -25,6 +30,10 @@ type typing_judgement =
       A singleton x can therefore become (x, x), giving analyses one range form. *)
  | IntegerConstrained of (term * term) list
  | IntegerUnconstrained
+ | BooleanUnconstrained
+
+type annotated_unop =
+  | BooleanNot (* The result type is always Boolean; no separate judgement is needed. *)
 
 type annotated_binop =
   | Add of typing_judgement
@@ -33,6 +42,8 @@ type annotated_binop =
    the converted result judgement. *)
 type annotated_expr =
   | IntegerLiteral of Z.t (* Literals need no separate judgement; their types are intrinsic. *)
+  | BooleanLiteral of bool
+  | Unop of annotated_unop * annotated_expr
   | Binop of annotated_binop * annotated_expr * annotated_expr
   | Reference of string (* TODO: For now, We drop typing-judgements from references, they are of questionable value. *)
   | Arbitrary of source_type
@@ -57,6 +68,7 @@ and source_type =
    (* The constraints form a union. *)
  | IntegerConstrained of source_constraint list
  | IntegerUnconstrained
+ | BooleanUnconstrained
 
 type assignment_target =
   | Variable of string (* TODO: For now, We drop typing-judgements from assignment targets, they are of questionable value. *)

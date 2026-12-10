@@ -12,6 +12,10 @@ let materialise_operand env definitions (rhs : Target.annotated_operation) =
       let result = Environment.fresh_identity env in
       (({ Target.result; rhs } : Target.annotated_definition) :: definitions, result)
 
+let lower_annotated_unop (op : Source.annotated_unop) : Target.annotated_unop =
+  match op with
+  | Source.BooleanNot -> Target.BooleanNot
+
 let lower_annotated_binop env (op : Source.annotated_binop) :
     (Target.annotated_binop, Common.error) result =
   match op with
@@ -28,9 +32,14 @@ and lower_expression_as_operation env definitions (expr : Source.annotated_expr)
     (Target.annotated_definition list * Target.annotated_operation, Common.error) result =
   match expr with
   | Source.IntegerLiteral value -> Ok (definitions, Target.IntegerLiteral value)
+  | Source.BooleanLiteral value -> Ok (definitions, Target.BooleanLiteral value)
   | Source.Reference name ->
       let* result = Environment.lookup env name in
       Ok (definitions, Target.Reference result)
+  | Source.Unop (op, operand) ->
+      let* definitions, operand = lower_expression_as_operation env definitions operand in
+      let definitions, operand = materialise_operand env definitions operand in
+      Ok (definitions, Target.Unop (lower_annotated_unop op, operand))
   | Source.Binop (op, left, right) ->
       let* definitions, left = lower_expression_as_operation env definitions left in
       let definitions, left = materialise_operand env definitions left in
@@ -56,6 +65,7 @@ and lower_source_bound env (bound : Source.source_bound) :
 and lower_source_type env (ty : Source.source_type) :
     (Target.source_type, Common.error) result =
   match ty with
+  | Source.BooleanUnconstrained -> Ok Target.BooleanUnconstrained
   | Source.IntegerUnconstrained -> Ok Target.IntegerUnconstrained
   | Source.IntegerConstrained constraints ->
       let lower_constraint = function

@@ -18,11 +18,17 @@ let normalise_expression_literal literal : (Target.annotated_expr, error) result
   | Source.L_Int value ->
       (* Literals need no separate judgement; their types are intrinsic. *)
       Ok (Target.IntegerLiteral value)
+  | Source.L_Bool value -> Ok (Target.BooleanLiteral value)
   | _ -> Error Unimplemented
 
 let normalise_expression_var name : (Target.annotated_expr, error) result =
 (* TODO: For now, We drop typing-judgements from references, they are of questionable value. *)
   Ok (Target.Reference name)
+
+let normalise_expression_unop (op : Source.unop) : (Target.annotated_unop, error) result =
+  match op with
+  | Source.BNOT -> Ok Target.BooleanNot
+  | _ -> Error Unimplemented
 
 let normalise_expression_binop ~annotation op : (Target.annotated_binop, error) result =
   match op with
@@ -82,6 +88,7 @@ and normalise_integer_source_constraints = function
 
 and normalise_source_type (ty : Source.ty) : (Target.source_type, error) result =
   match ty.Source.desc with
+  | Source.T_Bool -> Ok Target.BooleanUnconstrained
   | Source.T_Int constraint_kind -> (
       match constraint_kind with
       | Source.UnConstrained -> Ok Target.IntegerUnconstrained
@@ -101,6 +108,10 @@ and normalise_source_expression (expr : Source.expr) : (Target.annotated_expr, e
   match expr.Source.desc with
   | Source.E_Literal literal -> normalise_expression_literal literal
   | Source.E_Var name -> normalise_expression_var name
+  | Source.E_Unop (op, operand) ->
+      let* op = normalise_expression_unop op in
+      let* operand = normalise_source_expression operand in
+      Ok (Target.Unop (op, operand))
   | Source.E_Binop (op, left, right) ->
       let* op = normalise_expression_binop ~annotation:expr.Source.ty_opt op in
       let* left = normalise_source_expression left in

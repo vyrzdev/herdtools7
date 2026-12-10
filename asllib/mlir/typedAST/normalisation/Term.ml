@@ -12,6 +12,12 @@ let (let*) = Result.bind
 let normalise_term_literal literal : (Target.term, error) result =
   match literal with
   | Source.L_Int value -> Ok (Target.IntegerLiteral value)
+  | Source.L_Bool value -> Ok (Target.BooleanLiteral value)
+  | _ -> Error Common.Unimplemented
+
+let normalise_term_unop (op : Source.unop) : (Target.term_unop, error) result =
+  match op with
+  | Source.BNOT -> Ok Target.BooleanNot
   | _ -> Error Common.Unimplemented
 
 let normalise_term_binop op : (Target.term_binop, error) result =
@@ -24,6 +30,10 @@ let rec normalise_term (expr : Source.expr) : (Target.term, error) result =
   match expr.Source.desc with
   | Source.E_Literal literal -> normalise_term_literal literal
   | Source.E_Var name -> Ok (Target.Reference name)
+  | Source.E_Unop (op, operand) ->
+      let* op = normalise_term_unop op in
+      let* operand = normalise_term operand in
+      Ok (Target.Unop (op, operand))
   | Source.E_Binop (op, left, right) ->
       let* op = normalise_term_binop op in
       let* left = normalise_term left in

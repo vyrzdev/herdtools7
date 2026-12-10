@@ -8,6 +8,7 @@ let (let*) = Result.bind
 let lower_judgement env (judgement : Source.typing_judgement) :
     (Target.typing_judgement, Common.error) result =
   match judgement with
+  | Source.BooleanUnconstrained -> Ok (Target.BooleanUnconstrained : Target.typing_judgement)
   | Source.IntegerUnconstrained -> Ok (Target.IntegerUnconstrained : Target.typing_judgement)
   | Source.IntegerConstrained ranges ->
       let lower_range (lower, upper) =
