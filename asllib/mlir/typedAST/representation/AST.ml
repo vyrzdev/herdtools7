@@ -33,6 +33,31 @@ type typing_judgement =
  | IntegerUnconstrained
  | BooleanUnconstrained
 
+(* These expressions come from symbolic normalisation of source bounds and may
+   execute inside ARBITRARY. Terms come from typing judgements and describe values.
+   Keep the languages distinct so each can be restricted to its producer's output.
+   Evaluated short-circuit expressions will acquire explicit control flow before
+   SSA lowering; judgement terms can retain logical operators. *)
+type unannotated_unop =
+  | BooleanNot
+
+type unannotated_binop =
+  | Add
+  | Mul
+
+type unannotated_expr =
+  | IntegerLiteral of Z.t
+  | BooleanLiteral of bool
+  | Unop of unannotated_unop * unannotated_expr
+  | Binop of unannotated_binop * unannotated_expr * unannotated_expr
+  | Conditional of unannotated_expr * unannotated_expr * unannotated_expr
+  | Reference of string
+
+type root_annotated_expr = {
+  judgement : typing_judgement;
+  expr : unannotated_expr;
+}
+
 type annotated_unop =
   | BooleanNot (* The result type is always Boolean; no separate judgement is needed. *)
 
@@ -58,7 +83,7 @@ type annotated_expr =
    Implement Annotated now for such bounds when we support them. *)
 and source_bound =
   | Annotated of annotated_expr
-  | RootAnnotated of typing_judgement * term
+  | RootAnnotated of root_annotated_expr
 
 (* An ARBITRARY initialiser may evaluate these bounds. Keep {e} distinct
    from {e..e}: the first contains one evaluation of e, the second two. *)

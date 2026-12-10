@@ -43,8 +43,8 @@ let normalise_expression_binop ~annotation op : (Target.annotated_binop, error) 
 
 let normalise_root_annotated annotation expr =
   let* judgement = Judgement.normalise annotation in
-  let* term = Term.normalise_term expr in
-  Ok (Target.RootAnnotated (judgement, term))
+  let* expr = UnannotatedExpression.normalise_unannotated_expression expr in
+  Ok (Target.RootAnnotated { judgement; expr })
 
 (* Source-type bounds contain expressions; ARBITRARY contains a source type.
    Keep their normalisation mutually recursive. *)

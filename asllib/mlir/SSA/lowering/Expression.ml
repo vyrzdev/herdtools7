@@ -64,10 +64,10 @@ and lower_source_bound env (bound : Source.source_bound) :
   | Source.Annotated expr ->
       let* computation = lower_expression env expr in
       Ok (Target.Annotated computation)
-  | Source.RootAnnotated (judgement, term) ->
+  | Source.RootAnnotated { judgement; expr } ->
       let* judgement = Judgement.lower_judgement env judgement in
-      let* computation = Term.lower_term env term in
-      Ok (Target.RootAnnotated (judgement, computation))
+      let* computation = UnannotatedExpression.lower_unannotated_expression env expr in
+      Ok (Target.RootAnnotated { judgement; computation })
 
 and lower_source_type env (ty : Source.source_type) :
     (Target.source_type, Common.error) result =

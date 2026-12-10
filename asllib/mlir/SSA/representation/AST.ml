@@ -34,6 +34,41 @@ type typing_judgement =
   | IntegerUnconstrained
   | BooleanUnconstrained
 
+(* These computations may execute inside ARBITRARY. Keep their lowering separate
+   from judgement terms, even while the operation forms coincide. *)
+type unannotated_unop =
+  | BooleanNot
+
+type unannotated_binop =
+  | Add
+  | Mul
+
+type unannotated_operation =
+  | IntegerLiteral of Z.t
+  | BooleanLiteral of bool
+  | Unop of unannotated_unop * identity
+  | Binop of unannotated_binop * identity * identity
+  (* Keep branch definitions here: only the selected branch is evaluated. *)
+  | Conditional of identity * unannotated_computation * unannotated_computation
+  | Reference of identity
+
+and unannotated_definition = {
+  result : identity;
+  operation : unannotated_operation;
+}
+
+and unannotated_computation = {
+  definitions : unannotated_definition list;
+  (* Read this as xret = operation; yield xret.
+     Keep literals and references directly in yield. *)
+  yield : unannotated_operation;
+}
+
+type root_annotated_computation = {
+  judgement : typing_judgement;
+  computation : unannotated_computation;
+}
+
 type annotated_unop =
   | BooleanNot
 
@@ -65,9 +100,9 @@ and annotated_computation = {
 
 and source_bound =
   | Annotated of annotated_computation
-  (* Produced as a result/byproduct of symbolic normalisation. *)
-  (* Intermediate terms have no judgements. Preserve the root judgement separately. *)
-  | RootAnnotated of typing_judgement * term_computation
+  (* Symbolic normalisation can leave intermediate expressions without judgements.
+     Preserve the root judgement separately; the bound is still an expression. *)
+  | RootAnnotated of root_annotated_computation
 
 (* Preserve source expression occurrences: Exact e must not become Range (e, e). *)
 and source_constraint =
