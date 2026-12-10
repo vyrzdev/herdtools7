@@ -1,9 +1,12 @@
 type error =
   | Unknown_reference of string
+  | Missing_function_return
 
 let pp_error formatter = function
   | Unknown_reference name ->
       Format.fprintf formatter "Unknown_reference: no SSA value for %S" name
+  | Missing_function_return ->
+      Format.pp_print_string formatter "Missing_function_return: function body falls through"
 
 let (let*) = Result.bind
 

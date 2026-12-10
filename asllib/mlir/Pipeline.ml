@@ -2,11 +2,16 @@
 
 module Source = Asllib.AST
 module Normalise = Typed_ast.Normalisation.Declaration
-module Target = Typed_ast.Representation.AST
+module Lower = Ssa.Lowering.Declaration
+module Target = Ssa.Representation.AST
+
+type cause =
+  | Normalisation_error of Normalise.error
+  | Lowering_error of Lower.error
 
 type error = {
   declaration : Source.decl;
-  cause : Normalise.error;
+  cause : cause;
 }
 
 let pp_declaration formatter (decl : Source.decl) =
@@ -20,8 +25,16 @@ let pp_error formatter { declaration; cause } =
   Format.fprintf formatter "@[<v>";
   if not (Asllib.ASTUtils.is_dummy_pos declaration) then
     Format.fprintf formatter "%a:@," Asllib.PP.pp_pos declaration;
-  Format.fprintf formatter "TypedAST normalisation failed in %a:@,%a@]"
-    pp_declaration declaration Normalise.pp_error cause
+  let stage =
+    match cause with
+    | Normalisation_error _ -> "TypedAST normalisation"
+    | Lowering_error _ -> "SSA lowering"
+  in
+  Format.fprintf formatter "%s failed in %a:@," stage pp_declaration declaration;
+  (match cause with
+  | Normalisation_error cause -> Normalise.pp_error formatter cause
+  | Lowering_error cause -> Lower.pp_error formatter cause);
+  Format.fprintf formatter "@]"
 
 let (let*) = Result.bind
 
@@ -31,9 +44,15 @@ let rec run (ast : Asllib.AST.t) : (Target.declaration list, error) result =
   match ast with
   | [] -> Ok []
   | decl :: rest ->
-      let* decl =
+      let* normalised =
         Normalise.normalise_declaration decl
-        |> Result.map_error (fun cause -> { declaration = decl; cause })
+        |> Result.map_error (fun cause ->
+               { declaration = decl; cause = Normalisation_error cause })
+      in
+      let* lowered =
+        Lower.lower_declaration normalised
+        |> Result.map_error (fun cause ->
+               { declaration = decl; cause = Lowering_error cause })
       in
       let* rest = run rest in
-      Ok (decl :: rest)
+      Ok (lowered :: rest)
