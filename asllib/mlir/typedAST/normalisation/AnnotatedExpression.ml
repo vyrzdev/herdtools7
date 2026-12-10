@@ -32,6 +32,7 @@ let normalise_expression_unop (op : Source.unop) : (Target.annotated_unop, error
 
 let normalise_expression_binop ~annotation op : (Target.annotated_binop, error) result =
   match op with
+  | `BAND -> Ok Target.BooleanAnd
   | `ADD -> (
       match annotation with
       | Some ty ->

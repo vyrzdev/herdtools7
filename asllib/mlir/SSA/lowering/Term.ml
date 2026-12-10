@@ -1,6 +1,6 @@
 [@@@warnerror "-42"]
 
-module Source = Typed_ast.Representation.AST
+module Source = Short_circuit.Representation.AST
 module Target = Representation.AST
 
 let (let*) = Result.bind
@@ -20,6 +20,7 @@ let lower_term_binop (op : Source.term_binop) : Target.term_binop =
   match op with
   | Source.Add -> Target.Add
   | Source.Mul -> Target.Mul
+  | Source.BooleanAnd -> Target.BooleanAnd
 
 let rec lower_term env term : (Target.term_computation, Common.error) result =
   let rec lower definitions (term : Source.term) :

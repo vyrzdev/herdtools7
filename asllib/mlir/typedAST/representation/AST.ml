@@ -16,6 +16,7 @@ type term_binop =
   | Add
   (* Symbolic normalisation can turn n+n into 2*n. *)
   | Mul
+  | BooleanAnd
 
 type term =
   | IntegerLiteral of Z.t
@@ -44,6 +45,7 @@ type unannotated_unop =
 type unannotated_binop =
   | Add
   | Mul
+  | BooleanAnd
 
 type unannotated_expr =
   | IntegerLiteral of Z.t
@@ -63,6 +65,7 @@ type annotated_unop =
 
 type annotated_binop =
   | Add of typing_judgement
+  | BooleanAnd (* The result type is always Boolean; no separate judgement is needed. *)
 
 (* Typing establishes operand validity. Preserve source operators and attach
    the converted result judgement. *)

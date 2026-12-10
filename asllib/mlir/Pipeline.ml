@@ -2,6 +2,7 @@
 
 module Source = Asllib.AST
 module Normalise = Typed_ast.Normalisation.Declaration
+module ShortCircuit = Short_circuit.Lowering.Declaration
 module Lower = Ssa.Lowering.Declaration
 module Target = Ssa.Representation.AST
 
@@ -49,8 +50,9 @@ let rec run (ast : Asllib.AST.t) : (Target.declaration list, error) result =
         |> Result.map_error (fun cause ->
                { declaration = decl; cause = Normalisation_error cause })
       in
+      let desugared = ShortCircuit.lower_declaration normalised in
       let* lowered =
-        Lower.lower_declaration normalised
+        Lower.lower_declaration desugared
         |> Result.map_error (fun cause ->
                { declaration = decl; cause = Lowering_error cause })
       in

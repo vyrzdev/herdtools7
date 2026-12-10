@@ -1,4 +1,4 @@
-module Source = Typed_ast.Representation.AST
+module Source = Short_circuit.Representation.AST
 module Target = Representation.AST
 
 type error = Common.error

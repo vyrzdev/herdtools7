@@ -1,6 +1,6 @@
 [@@@warnerror "-42"]
 
-module Source = Typed_ast.Representation.AST
+module Source = Short_circuit.Representation.AST
 module Target = Representation.AST
 
 let (let*) = Result.bind

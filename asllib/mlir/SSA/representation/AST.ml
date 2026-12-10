@@ -6,6 +6,7 @@ type term_unop =
 type term_binop =
   | Add
   | Mul
+  | BooleanAnd
 
 type term_operation =
   | IntegerLiteral of Z.t
@@ -34,8 +35,8 @@ type typing_judgement =
   | IntegerUnconstrained
   | BooleanUnconstrained
 
-(* These computations may execute inside ARBITRARY. Keep their lowering separate
-   from judgement terms, even while the operation forms coincide. *)
+(* These computations may execute inside ARBITRARY. Boolean conjunctions have
+   already become conditionals; judgement terms retain BooleanAnd. *)
 type unannotated_unop =
   | BooleanNot
 

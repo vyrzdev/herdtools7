@@ -16,7 +16,7 @@ let run files =
   (* Typecheck and annotate the AST *)
   let typed_ast, _ = Asllib.Typing.TypeCheckDefault.type_check_ast ast in
 
-  (* Normalise the typed AST.t and lower to SSA. *)
+  (* Normalise the typed AST.t, lower short circuits, then construct SSA. *)
   match Pipeline.run typed_ast with
   | Ok _ -> 0
   | Error error ->

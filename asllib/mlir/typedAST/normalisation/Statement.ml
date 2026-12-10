@@ -3,7 +3,7 @@ module Target = Representation.AST
 
 type error =
   | Unimplemented
-  | Expression_error of Expression.error
+  | Expression_error of AnnotatedExpression.error
 
 let pp_error formatter = function
   | Unimplemented -> Common.pp_error formatter Common.Unimplemented
@@ -14,7 +14,7 @@ let (let*) = Result.bind
 
 let normalise_statement_decl keyword name expr =
   let* initialiser =
-    Expression.normalise_source_expression expr
+    AnnotatedExpression.normalise_source_expression expr
     |> Result.map_error (fun error -> Expression_error error)
   in
   let statement =
@@ -43,14 +43,14 @@ let rec normalise_statement (stmt : Source.stmt) =
       normalise_statement_decl keyword name expr
   | Source.S_Return (Some expr) ->
       let* expr =
-        Expression.normalise_source_expression expr
+        AnnotatedExpression.normalise_source_expression expr
         |> Result.map_error (fun error -> Expression_error error)
       in
       Ok (Target.FunctionReturn expr)
   | Source.S_Return None -> Ok Target.ProcedureReturn
   | Source.S_Assign (target, rhs) ->
     let* target = normalise_assignment_target target in
-    let* rhs = Expression.normalise_source_expression rhs
+    let* rhs = AnnotatedExpression.normalise_source_expression rhs
       |> Result.map_error (fun error -> Expression_error error)
     in
     Ok (Target.MutableAssignment {target; rhs})

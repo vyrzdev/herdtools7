@@ -1,11 +1,11 @@
-module Source = Typed_ast.Representation.AST
+module Source = Short_circuit.Representation.AST
 module Target = Representation.AST
 
 let (let*) = Result.bind
 
 let emit_local_decl env name expr =
   (* Resolve the RHS and its judgements before changing the source binding. *)
-  let* rhs = Expression.lower_expression env expr in
+  let* rhs = AnnotatedExpression.lower_expression env expr in
   let result = Environment.fresh_identity env in
   Environment.bind env name result;
   Ok (Target.LocalDecl (result, rhs))
@@ -26,7 +26,7 @@ let lower_statement env body =
         let* operation = emit_local_decl env name rhs in
         lower (operation :: operations) rest
     | Source.FunctionReturn expr :: _ ->
-        let* computation = Expression.lower_expression env expr in
+        let* computation = AnnotatedExpression.lower_expression env expr in
         Ok (List.rev operations, Some (Target.FunctionReturn computation))
     | Source.ProcedureReturn :: _ ->
         Ok (List.rev operations, Some Target.ProcedureReturn)

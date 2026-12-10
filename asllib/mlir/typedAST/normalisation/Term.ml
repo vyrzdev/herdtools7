@@ -24,6 +24,7 @@ let normalise_term_binop op : (Target.term_binop, error) result =
   match op with
   | `ADD -> Ok Target.Add
   | `MUL -> Ok Target.Mul
+  | `BAND -> Ok Target.BooleanAnd
   | _ -> Error Common.Unimplemented
 
 let rec normalise_term (expr : Source.expr) : (Target.term, error) result =

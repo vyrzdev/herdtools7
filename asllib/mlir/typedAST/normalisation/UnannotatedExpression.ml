@@ -23,6 +23,7 @@ let normalise_unannotated_binop op : (Target.unannotated_binop, error) result =
   match op with
   | `ADD -> Ok Target.Add
   | `MUL -> Ok Target.Mul
+  | `BAND -> Ok Target.BooleanAnd
   | _ -> Error Common.Unimplemented
 
 let rec normalise_unannotated_expression (expr : Source.expr) :
