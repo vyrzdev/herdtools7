@@ -1,0 +1,87 @@
+type identity = int
+
+type term_binop =
+  | Add
+  | Mul
+
+type term_operation =
+  | IntegerLiteral of Z.t
+  | Binop of term_binop * identity * identity
+  | Reference of identity
+
+type term_definition = {
+  result : identity;
+  operation : term_operation;
+}
+
+(* Definitions are ordered. Identities may name outer values or earlier results. *)
+type term_computation = {
+  definitions : term_definition list;
+  (* Read this as xret = operation; yield xret.
+     Keep literals and references directly in yield. *)
+  yield : term_operation;
+}
+
+type typing_judgement =
+  | IntegerConstrained of (term_computation * term_computation) list
+  | IntegerUnconstrained
+
+type annotated_binop =
+  | Add of typing_judgement
+
+type annotated_operation =
+  | IntegerLiteral of Z.t
+  | Binop of annotated_binop * identity * identity
+  | Reference of identity
+  | Arbitrary of source_type
+
+and annotated_definition = {
+  result : identity;
+  rhs : annotated_operation;
+}
+
+and annotated_computation = {
+  definitions : annotated_definition list;
+  (* Read this as xret = operation; yield xret.
+     Avoid identity lookup for direct yield - i.e. literals *)
+  yield : annotated_operation;
+}
+
+and source_bound =
+  | Annotated of annotated_computation
+  (* Produced as a result/byproduct of symbolic normalisation. *)
+  (* Intermediate terms have no judgements. Preserve the root judgement separately. *)
+  | RootAnnotated of typing_judgement * term_computation
+
+(* Preserve source expression occurrences: Exact e must not become Range (e, e). *)
+and source_constraint =
+  | Exact of source_bound
+  | Range of source_bound * source_bound
+
+and source_type =
+  (* The constraints form a union. *)
+  | IntegerConstrained of source_constraint list
+  | IntegerUnconstrained
+
+type subprogram_operation =
+  | LocalDecl of identity * annotated_computation
+
+type subprogram_block_terminator =
+  | FunctionReturn of annotated_computation
+  | ProcedureReturn
+
+type subprogram_block = {
+  operations: subprogram_operation list;
+  terminator: subprogram_block_terminator;
+}
+
+(* Add declaration forms as we settle their representation. *)
+type declaration =
+  | Function of {
+      name : string;
+      body : subprogram_block;
+    }
+  | Procedure of {
+      name : string;
+      body : subprogram_block;
+    }
