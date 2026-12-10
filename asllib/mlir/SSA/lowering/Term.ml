@@ -21,7 +21,7 @@ let lower_term_binop (op : Source.term_binop) : Target.term_binop =
   | Source.Add -> Target.Add
   | Source.Mul -> Target.Mul
 
-let lower_term env term : (Target.term_computation, Common.error) result =
+let rec lower_term env term : (Target.term_computation, Common.error) result =
   let rec lower definitions (term : Source.term) :
       (Target.term_definition list * Target.term_operation, Common.error) result =
     match term with
@@ -42,6 +42,12 @@ let lower_term env term : (Target.term_computation, Common.error) result =
         let* definitions, right = lower definitions right in
         let definitions, right = materialise_operand env definitions right in
         Ok (definitions, Target.Binop (lower_term_binop op, left, right))
+    | Source.Conditional (condition, if_true, if_false) ->
+        let* definitions, condition = lower definitions condition in
+        let definitions, condition = materialise_operand env definitions condition in
+        let* if_true = lower_term env if_true in
+        let* if_false = lower_term env if_false in
+        Ok (definitions, Target.Conditional (condition, if_true, if_false))
   in
   let* definitions, yield = lower [] term in
   Ok ({ Target.definitions = List.rev definitions; yield } : Target.term_computation)

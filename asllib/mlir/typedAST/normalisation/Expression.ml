@@ -66,6 +66,14 @@ let rec normalise_integer_source_bound (expr : Source.expr) =
           | None, None -> normalise_root_annotated annotation expr
           | Some _, None | None, Some _ -> Error (Violation 12)
         )
+      | Source.E_Cond (condition, if_true, if_false) -> (
+          match condition.Source.ty_opt, if_true.Source.ty_opt, if_false.Source.ty_opt with
+          | Some _, Some _, Some _ ->
+              let* expr = normalise_source_expression expr in
+              Ok (Target.Annotated expr)
+          | None, None, None -> normalise_root_annotated annotation expr
+          | _ -> Error (Violation 14) (* Expected annotations on all three children or none. *)
+        )
       | _ -> Error Unimplemented
     )
   | None -> Error (Violation 11) (* Expected the checked source bound's root annotation. *)
@@ -117,6 +125,16 @@ and normalise_source_expression (expr : Source.expr) : (Target.annotated_expr, e
       let* left = normalise_source_expression left in
       let* right = normalise_source_expression right in
       Ok (Target.Binop (op, left, right))
+  | Source.E_Cond (condition, if_true, if_false) -> (
+      match expr.Source.ty_opt with
+      | Some annotation ->
+          let* judgement = Judgement.normalise annotation in
+          let* condition = normalise_source_expression condition in
+          let* if_true = normalise_source_expression if_true in
+          let* if_false = normalise_source_expression if_false in
+          Ok (Target.Conditional (judgement, condition, if_true, if_false))
+      | None -> Error (Violation 13) (* Expected the conditional's result annotation after typing. *)
+    )
   | Source.E_Arbitrary ty ->
       let* ty = normalise_source_type ty in
       Ok (Target.Arbitrary ty)

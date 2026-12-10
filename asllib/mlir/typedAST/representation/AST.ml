@@ -22,6 +22,7 @@ type term =
   | BooleanLiteral of bool
   | Unop of term_unop * term
   | Binop of term_binop * term * term
+  | Conditional of term * term * term
   | Reference of string
 
 type typing_judgement =
@@ -45,6 +46,8 @@ type annotated_expr =
   | BooleanLiteral of bool
   | Unop of annotated_unop * annotated_expr
   | Binop of annotated_binop * annotated_expr * annotated_expr
+  | Conditional of
+      typing_judgement * annotated_expr * annotated_expr * annotated_expr
   | Reference of string (* TODO: For now, We drop typing-judgements from references, they are of questionable value. *)
   | Arbitrary of source_type
 

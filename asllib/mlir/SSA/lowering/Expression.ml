@@ -47,6 +47,13 @@ and lower_expression_as_operation env definitions (expr : Source.annotated_expr)
       let definitions, right = materialise_operand env definitions right in
       let* op = lower_annotated_binop env op in
       Ok (definitions, Target.Binop (op, left, right))
+  | Source.Conditional (judgement, condition, if_true, if_false) ->
+      let* definitions, condition = lower_expression_as_operation env definitions condition in
+      let definitions, condition = materialise_operand env definitions condition in
+      let* if_true = lower_expression env if_true in
+      let* if_false = lower_expression env if_false in
+      let* judgement = Judgement.lower_judgement env judgement in
+      Ok (definitions, Target.Conditional (judgement, condition, if_true, if_false))
   | Source.Arbitrary ty ->
       let* ty = lower_source_type env ty in
       Ok (definitions, Target.Arbitrary ty)

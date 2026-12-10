@@ -12,15 +12,17 @@ type term_operation =
   | BooleanLiteral of bool
   | Unop of term_unop * identity
   | Binop of term_binop * identity * identity
+  (* Keep branch definitions here: only the selected branch is evaluated. *)
+  | Conditional of identity * term_computation * term_computation
   | Reference of identity
 
-type term_definition = {
+and term_definition = {
   result : identity;
   operation : term_operation;
 }
 
 (* Definitions are ordered. Identities may name outer values or earlier results. *)
-type term_computation = {
+and term_computation = {
   definitions : term_definition list;
   (* Read this as xret = operation; yield xret.
      Keep literals and references directly in yield. *)
@@ -43,6 +45,9 @@ type annotated_operation =
   | BooleanLiteral of bool
   | Unop of annotated_unop * identity
   | Binop of annotated_binop * identity * identity
+  (* Keep branch definitions here: only the selected branch is evaluated. *)
+  | Conditional of
+      typing_judgement * identity * annotated_computation * annotated_computation
   | Reference of identity
   | Arbitrary of source_type
 
