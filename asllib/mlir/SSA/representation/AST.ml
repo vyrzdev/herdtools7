@@ -142,8 +142,10 @@ and source_type =
 
 type subprogram_operation =
   | LocalDecl of source_identity * atom
-  (* TODO: Decide the result identities and branch-yield form. *)
   | Conditional of {
+      (* Continuing branches yield values in this order. Returning branches
+         supply no values and leave the enclosing subprogram directly. *)
+      results : source_identity list;
       condition : atom;
       if_true : subprogram_region;
       if_false : subprogram_region;
@@ -152,6 +154,9 @@ type subprogram_operation =
 and subprogram_region_terminator =
   | FunctionReturn of atom
   | ProcedureReturn
+  | Yield of source_identity list
+  (* The preceding conditional has no continuing branch. *)
+  | Unreachable
 
 (* TODO: Consider using a GADT to restrict the permitted terminators of each region. *)
 and subprogram_region = {

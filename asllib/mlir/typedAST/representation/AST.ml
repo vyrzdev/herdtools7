@@ -112,6 +112,11 @@ type assignment_target =
 type statement =
   | Pass
   | Sequence of statement * statement
+  | Conditional of {
+      condition : annotated_expr;
+      if_true : statement;
+      if_false : statement;
+    }
   (* TODO: For now, We drop declared types from declarations! they are of questionable value. *)
   (* Typing has established that the values admitted by the initialisers typing_judgement \subseteq the values admitted by a declared type (if present) *)
   | ImmutableDeclaration of {

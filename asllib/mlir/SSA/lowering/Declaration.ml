@@ -12,12 +12,16 @@ let lower_declaration (declaration : Source.declaration) :
   let env = Environment.create () in
   match declaration with
   | Source.Function { name; body } ->
-      let* operations, terminator = Statement.lower_statement env body in
-      (match terminator with
-      | Some terminator ->
-          Ok (Target.Function { name; body = { Target.operations; terminator } })
-      | None -> Error Common.Missing_function_return)
+      let* body = Statement.lower_subprogram_body env body in
+      (match body with
+      | Statement.Complete body -> Ok (Target.Function { name; body })
+      | Statement.AwaitingTerminator _ -> Error Common.Missing_function_return)
   | Source.Procedure { name; body } ->
-      let* operations, terminator = Statement.lower_statement env body in
-      let terminator = Option.value ~default:Target.ProcedureReturn terminator in
-      Ok (Target.Procedure { name; body = { Target.operations; terminator } })
+      let* body = Statement.lower_subprogram_body env body in
+      let body =
+        match body with
+        | Statement.Complete body -> body
+        | Statement.AwaitingTerminator operations ->
+            { Target.operations; terminator = Target.ProcedureReturn }
+      in
+      Ok (Target.Procedure { name; body })

@@ -39,6 +39,14 @@ let rec normalise_statement (stmt : Source.stmt) =
       let* first = normalise_statement first in
       let* second = normalise_statement second in
       Ok (Target.Sequence (first, second))
+  | Source.S_Cond (condition, if_true, if_false) ->
+      let* condition =
+        AnnotatedExpression.normalise_source_expression condition
+        |> Result.map_error (fun error -> Expression_error error)
+      in
+      let* if_true = normalise_statement if_true in
+      let* if_false = normalise_statement if_false in
+      Ok (Target.Conditional { condition; if_true; if_false })
   | Source.S_Decl (keyword, Source.LDI_Var name, _, Some expr) ->
       normalise_statement_decl keyword name expr
   | Source.S_Return (Some expr) ->

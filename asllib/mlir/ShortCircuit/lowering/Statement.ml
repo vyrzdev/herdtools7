@@ -10,6 +10,12 @@ let rec lower_statement (statement : Source.statement) : Target.statement =
   | Source.Pass -> Target.Pass
   | Source.Sequence (first, second) ->
       Target.Sequence (lower_statement first, lower_statement second)
+  | Source.Conditional { condition; if_true; if_false } ->
+      Target.Conditional {
+        condition = AnnotatedExpression.lower_expression condition;
+        if_true = lower_statement if_true;
+        if_false = lower_statement if_false;
+      }
   | Source.ImmutableDeclaration { name; initialiser } ->
       Target.ImmutableDeclaration { name; initialiser = AnnotatedExpression.lower_expression initialiser }
   | Source.MutableDeclaration { name; initialiser } ->

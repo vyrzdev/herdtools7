@@ -92,6 +92,11 @@ type assignment_target =
 type statement =
   | Pass
   | Sequence of statement * statement
+  | Conditional of {
+      condition : annotated_expr;
+      if_true : statement;
+      if_false : statement;
+    }
   | ImmutableDeclaration of {
       name : string;
       initialiser : annotated_expr;
